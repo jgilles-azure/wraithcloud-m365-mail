@@ -46,14 +46,14 @@ if ($apply) {
         -EnableUnusualCharactersSafetyTips $true -EnableUnauthenticatedSender $true -EnableViaTag $true `
         -PhishThresholdLevel 2 -AuthenticationFailAction MoveToJmf
     # Trust ARC seals from Yahoo/Google so mail FORWARDED from Yahoo/Gmail isn't junked as spoofed
-    Set-ArcConfig -Identity Default -ArcTrustedSealers 'yahoo.com,google.com'
+    Set-ArcConfig -Identity Default -ArcTrustedSealers @('yahoo.com', 'google.com')
 }
 Get-ArcConfig | Format-List ArcTrustedSealers
 Get-AntiPhishPolicy $ap.Identity | Format-List EnableSpoofIntelligence, EnableMailboxIntelligenceProtection, EnableTargetedUserProtection, EnableFirstContactSafetyTips, PhishThresholdLevel
 
 Step '2. Anti-spam'
 if ($apply) {
-    Set-HostedContentFilterPolicy -Identity Default -BulkThreshold 6 -SpamAction MoveToJmf -BulkSpamAction MoveToJmf `
+    Set-HostedContentFilterPolicy -Identity Default -BulkThreshold 5 -SpamAction MoveToJmf -BulkSpamAction MoveToJmf `
         -HighConfidenceSpamAction Quarantine -PhishSpamAction Quarantine -HighConfidencePhishAction Quarantine `
         -SpamZapEnabled $true -PhishZapEnabled $true -QuarantineRetentionPeriod 30 -InlineSafetyTipsEnabled $true
 }
@@ -75,6 +75,10 @@ if ($apply) {
         New-SafeAttachmentPolicy -Name 'GhostNet Safe Attachments' -Enable $true -Action Block -QuarantineTag AdminOnlyAccessPolicy | Out-Null
         New-SafeAttachmentRule -Name 'GhostNet Safe Attachments' -SafeAttachmentPolicy 'GhostNet Safe Attachments' -RecipientDomainIs $dom -Priority 0 | Out-Null
     }
+    # cover EVERY accepted domain (the mailbox's primary address is on wraithcloud.net now)
+    $all = @((Get-AcceptedDomain).DomainName)
+    Set-SafeLinksRule      -Identity 'GhostNet Safe Links'       -RecipientDomainIs $all
+    Set-SafeAttachmentRule -Identity 'GhostNet Safe Attachments' -RecipientDomainIs $all
     Set-AtpPolicyForO365 -EnableATPForSPOTeamsODB $true -EnableSafeDocs $true -AllowSafeDocsOpen $false
 }
 Get-SafeLinksRule  -ErrorAction SilentlyContinue | Format-Table Name, State, RecipientDomainIs -AutoSize

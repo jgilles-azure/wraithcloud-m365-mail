@@ -64,6 +64,13 @@ scripts/
   Add-WraithCloudDomain.ps1    # domain add/verify, all mail DNS via Cloudflare API, addresses, DKIM  (-Step Add | Verify | Mail | DKIM | Status)
   Set-GhostNetMailSecurity.ps1 # Defender for O365 + EXO hardening baseline  (-Mode Status | Apply)
   Set-EmailSignature.ps1       # server-side HTML signature (new mail, replies, mobile)
+  phase2/
+    Export-MailInventory.ps1   # READ-ONLY metadata export of every message (Graph) -> CSV
+    Invoke-MailCleanup.ps1     # applies plan.csv: file keepers, move junk to Deleted Items ($batch, -Mode Preview|Apply)
+    Restore-MisfiledMail.ps1   # pull specific messages back out of Deleted Items by Message-ID
+    Set-MailProtection.ps1     # Tenant Block List + junk list (-Part Admin), auto-sort inbox rules (-Part Rules)
+    Block-JobScams.ps1         # mail-flow rule: free-mail + job-scam wording -> quarantine + incident report
+    Set-QuarantineAlerts.ps1   # quarantine notification policies + Alerts folder tree + rules
 docs/
   RUNBOOK.md                   # order of operations + verification checklist
 ```
@@ -144,14 +151,43 @@ See **[docs/RUNBOOK.md](docs/RUNBOOK.md)**. The short version:
 
 ---
 
-## What's next (Phase 2)
-- Inbox rules to auto-file mail into Career / Accounts / Personal, and to remove duplicate messages.
-- Retire the consumer addresses as accounts move to the new domain.
-- Move DMARC to `p=reject` once the DMARC reports show clean, aligned traffic.
+## Phase 2 — mailbox cleanup, scam defense and alerting
+
+After the migration, the mailbox held **8,242 messages (857 MB)** from 2023 onward. Most of it was noise.
+
+| Step | Result |
+|---|---|
+| **Read-only inventory** (`Export-MailInventory.ps1`, Graph) | Metadata for every message → CSV. Nothing changed. |
+| **Analysis** (offline, pandas) | 4,032 unique messages. **4,210 were duplicate copies** from Gmail multi-labels. Sorted into Finance, Career, Receipts, Accounts & Security, Home Lab and Personal, plus Promo, Spam/Scam, Job-alert blasts and Expired codes. |
+| **Cleanup** (`Invoke-MailCleanup.ps1`, Graph `$batch` with throttling retry) | **7,713 actions in 6.8 minutes, 0 failures.** Everything removed went to Deleted Items, so it stays recoverable for 30 days. ~740 real emails (~66 MB) were kept and filed. |
+| **Safety net** (`Restore-MisfiledMail.ps1`) | A post-run review found 26 bank and card notices sent from marketing-style subdomains. They were restored by Internet Message-ID. |
+| **Block lists** (`Set-MailProtection.ps1 -Part Admin`) | **132 throwaway scam domains** on the Tenant Allow/Block List. 67 retail promo senders go to Junk, which purges after 30 days. |
+| **Auto-sort** (`Set-MailProtection.ps1 -Part Rules`) | 6 server-side inbox rules: Finance, Career x2, Job Alerts, Home Lab, Receipts. People and security codes stay in the Inbox. |
+| **Job-scam defense** (`Block-JobScams.ps1`) | A mail-flow rule: **free-mail sender + scam wording** ("dear applicant", "online interview", "remote assistant", "purchase equipment"…) → **Quarantine**, plus an incident report. Real recruiters use company domains or applicant-tracking systems, so they aren't affected. |
+| **Alerting** (`Set-QuarantineAlerts.ps1`) | Quarantine notification policies (full access for spam, request-release-only for phish), and an **Alerts** folder tree (Quarantine / Scam Reports / Security Alerts / System Reports) filled by server-side rules that work on every device. |
+| **Deliverability check** | mail-tester.com **9/10 → 10/10** once DKIM was on: SPF, DKIM (2048-bit, aligned) and DMARC all pass. |
+
+### Phase 2 lessons learned
+
+| # | Symptom | Root cause | Fix |
+|---|---|---|---|
+| 11 | Graph device-code sign-in silently reused the **admin** account | Cached token from an earlier session | `-UseDeviceCode -ContextScope Process` plus a guard that stops unless the right account is signed in |
+| 12 | `DeviceCodeCredential authentication failed: Object reference not set…` | Asking for a scope the user can't consent to (`MailboxSettings.ReadWrite`) | Folders and rules were created admin-side instead: `New-MailboxFolder -Parent "user:\"` + `New-InboxRule -Mailbox` |
+| 13 | Safe Links / Safe Attachments silently skipped mail to the new domain | The rules were scoped to `RecipientDomainIs <onmicrosoft>`, written before the domain cut-over | Rescoped to `(Get-AcceptedDomain).DomainName` |
+| 14 | `Set-ArcConfig: Trusted domain is … invalid` | Passed one comma-joined string instead of an array | `-ArcTrustedSealers @('yahoo.com','google.com')` |
+| 15 | Restoring by Message-ID brought back 71 items instead of 26 | Deleted Items also held the duplicate copies of the same message | Dedupe again by Message-ID inside the target folder |
+| 16 | "Promo" bucket caught real account notices | Banks send transactional mail from `mail.` / `email.` marketing subdomains | A protected-keyword pass (payment, statement, fraud alert, autopay…) checked *before* any delete category |
+| 17 | `A quarantine tag "NotificationEnabledPolicy" is not present` | Newer tenants don't ship that built-in policy | Created a custom `LimitedAccessWithNotification` (`-EndUserQuarantinePermissionsValue 27 -ESNEnabled $true`) |
+| 18 | Security alerts went nowhere | Built-in alert policies notify tenant admins, and the admin account has **no mailbox**. `Set-ProtectionAlert` can't edit built-in alerts. | Added the admin's address as an **alias on the daily mailbox**, so admin, alert and billing mail all arrive and get filed |
+| 19 | Global quarantine notification frequency can't be set from PowerShell | The global settings object doesn't exist on a new tenant until it's saved once in the portal | One-time save in `security.microsoft.com/quarantinePolicies` → Global settings |
+
+## What's next
+- Move DMARC to `p=reject` once the aggregate reports show clean, aligned traffic.
 - Add MTA-STS + TLS-RPT.
+- Retire the consumer addresses as accounts move to the new domain.
 
 ## Related
 - [`ghostnet-m365-baseline`](https://github.com/jgilles-azure/ghostnet-m365-baseline) — zero-trust Conditional Access, Intune and Defender baseline for the same tenant.
 
 ## Skills demonstrated
-Exchange Online PowerShell · Microsoft Graph PowerShell · Defender for Office 365 · SPF / DKIM / DMARC / ARC · DNSSEC · Cloudflare REST API · IMAP migration · Shared-mailbox design · Least-privilege secrets handling · Idempotent automation · Root-cause troubleshooting
+Exchange Online PowerShell · Microsoft Graph PowerShell (`$batch`, throttling) · Mail-flow (transport) rules · Quarantine policies · Tenant Allow/Block List · Data analysis (pandas) · Defender for Office 365 · SPF / DKIM / DMARC / ARC · DNSSEC · Cloudflare REST API · IMAP migration · Shared-mailbox design · Least-privilege secrets handling · Idempotent automation · Root-cause troubleshooting

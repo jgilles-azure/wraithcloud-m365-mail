@@ -1,7 +1,7 @@
 #Requires -Version 7
 <#
 Add-GhostTenantDomain.ps1 - puts WraithCloud.net (or -Domain) on the GhostNet Microsoft 365 tenant and makes
-JGilles@WraithCloud.net your address. DNS is written straight into Cloudflare through its API.
+user@contoso.com your address. DNS is written straight into Cloudflare through its API.
 
 Run the steps in order (each is safe to rerun):
   -Step Add      add the domain to Microsoft 365 and create the verification TXT record in Cloudflare
@@ -121,8 +121,62 @@ switch ($Step) {
 }
 'DKIM' {
     Connect-ExchangeOnline -UserPrincipalName $Admin -ShowBanner:$false
-    try { Set-DkimSigningConfig -Identity $Domain -Enabled $true; Write-Host "DKIM signing ON for $Domain." -ForegroundColor Green }
-    catch { Write-Host "DKIM not ready yet (CNAMEs still spreading) - rerun in 30 minutes. ($($_.Exception.Message))" -ForegroundColor Yellow }
+    try {
+        # 1) The signing config has to exist before it can be enabled (Set- on a missing config = "couldn't be found")
+        # List every config and match by name: -Identity on a missing domain returns a warning + empty object, not $null
+        $dk = Get-DkimSigningConfig -ErrorAction SilentlyContinue -WarningAction SilentlyContinue | Where-Object { $_.Domain -eq $Domain }
+        Write-Host "DKIM configs in tenant: $((Get-DkimSigningConfig -WarningAction SilentlyContinue).Domain -join ', ')" -ForegroundColor DarkGray
+        if (-not $dk) {
+            Write-Host "No DKIM config for $Domain yet - creating it..." -ForegroundColor Yellow
+            try { New-DkimSigningConfig -DomainName $Domain -Enabled $false -ErrorAction Stop | Out-Null }
+            catch {
+                Write-Host "Exchange hasn't finished provisioning $Domain on its servers yet (new-tenant lag, can take a few hours)." -ForegroundColor Yellow
+                Write-Host "  Detail: $($_.Exception.Message)" -ForegroundColor DarkGray
+                Write-Host "  Nothing to fix on your side - rerun  -Step DKIM  in about an hour." -ForegroundColor Cyan
+                throw 'stop'
+            }
+            Write-Host "DKIM config created for $Domain." -ForegroundColor Green
+            Start-Sleep 20
+            $dk = Get-DkimSigningConfig -WarningAction SilentlyContinue | Where-Object { $_.Domain -eq $Domain }
+            if (-not $dk) { Write-Host 'Created, but not visible yet - rerun in 15 minutes.' -ForegroundColor Yellow; throw 'stop' }
+        }
+        if (-not $dk.Selector1CNAME) { Write-Host 'Config exists but the keys are still generating - rerun in 30 minutes.' -ForegroundColor Yellow; throw 'stop' }
+
+        # 2) Make sure both selector CNAMEs are live in public DNS (publish them in Cloudflare if not)
+        $sel = [ordered]@{ 'selector1' = $dk.Selector1CNAME; 'selector2' = $dk.Selector2CNAME }
+        Write-Host "Expected: selector1 -> $($sel.selector1)" -ForegroundColor DarkGray
+        Write-Host "          selector2 -> $($sel.selector2)" -ForegroundColor DarkGray
+        # Ask the zone's own (authoritative) nameserver - public resolvers cache "doesn't exist" answers for up to 30 min
+        $ns = (Resolve-DnsName -Name $Domain -Type NS -Server 1.1.1.1 -DnsOnly -ErrorAction SilentlyContinue | Where-Object Type -eq 'NS' | Select-Object -First 1).NameHost
+        if (-not $ns) { $ns = '1.1.1.1' }
+        Write-Host "Checking DNS via dns.google (HTTPS)" -ForegroundColor DarkGray
+        $missing = @(foreach ($k in $sel.Keys) {
+            $want = $sel[$k]
+            # DNS-over-HTTPS: port-53 lookups from the LAN can be intercepted/redirected by the router
+            $r = try { (Invoke-RestMethod "https://dns.google/resolve?name=$k._domainkey.$Domain&type=CNAME" -TimeoutSec 10).Answer } catch { $null }
+            if (-not ($r | Where-Object { $_.data.TrimEnd('.') -eq $want })) { $k }
+        })
+        if ($missing.Count) {
+            Write-Host 'Publishing the DKIM CNAMEs in Cloudflare...' -ForegroundColor Yellow
+            Connect-CF
+            # Remove the junk record an earlier version of this script created (s._domainkey -> e)
+            $base = "https://api.cloudflare.com/client/v4/zones/$($cf.Zone)/dns_records"
+            $junk = (Invoke-RestMethod "$($base)?type=CNAME&name=s._domainkey.$Domain" -Headers $cf.H).result | Where-Object { $_.content -eq 'e' -or $_.content -eq "e.$Domain" }
+            foreach ($j in $junk) { Invoke-RestMethod "$base/$($j.id)" -Method Delete -Headers $cf.H | Out-Null; Write-Host "  - removed junk CNAME s._domainkey.$Domain -> e" -ForegroundColor DarkYellow }
+            foreach ($k in $missing) { Set-CFRecord CNAME "$k._domainkey" $sel[$k] -ReplaceSameName }
+            Write-Host 'CNAMEs published - trying to enable now anyway (Microsoft does its own lookup)...' -ForegroundColor Cyan
+        } else { Write-Host 'Both DKIM CNAMEs are live.' -ForegroundColor Green }
+
+        # 3) Enable signing
+        Set-DkimSigningConfig -Identity $Domain -Enabled $true -ErrorAction Stop
+        Write-Host "DKIM signing ON for $Domain." -ForegroundColor Green
+        Get-DkimSigningConfig -Identity $Domain | Format-List Domain, Enabled, Status
+    }
+    catch {
+        if ($_.Exception.Message -ne 'stop') {
+            Write-Host "CNAMEs are live, but Microsoft hasn't validated them yet - rerun in 30 minutes. ($($_.Exception.Message))" -ForegroundColor Yellow
+        }
+    }
     Disconnect-ExchangeOnline -Confirm:$false
 }
 'Status' {

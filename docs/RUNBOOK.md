@@ -50,3 +50,25 @@ Don't let the registrar's own "email security" or "email routing" wizards add re
 - [ ] `Get-EXOCasMailbox | ft PrimarySmtpAddress,PopEnabled,ImapEnabled` → all `False`
 - [ ] `Get-HostedOutboundSpamFilterPolicy Default` → `AutoForwardingMode: Off`
 - [ ] DNSSEC status at the registrar → *Active*
+
+## Phase 2 — cleanup, scam defense, alerting
+
+```powershell
+# Inventory (read-only) -> analyze offline -> build plan.csv (Id, Action, Target)
+.\scripts\phase2\Export-MailInventory.ps1
+.\scripts\phase2\Invoke-MailCleanup.ps1                 # preview
+.\scripts\phase2\Invoke-MailCleanup.ps1 -Mode Apply     # deletes = Deleted Items (30-day recovery)
+.\scripts\phase2\Restore-MisfiledMail.ps1               # anything that shouldn't have gone
+# Protection (admin)
+.\scripts\phase2\Set-MailProtection.ps1 -Part Admin     # tenant block list + junk list
+.\scripts\phase2\Set-MailProtection.ps1 -Part Rules     # folders + auto-sort rules
+.\scripts\phase2\Block-JobScams.ps1
+.\scripts\phase2\Set-QuarantineAlerts.ps1
+```
+
+Verify:
+- [ ] `Get-InboxRule -Mailbox <user>` lists the `Alerts:` rules (priority 1-4) above the `Auto:` rules
+- [ ] `Get-TransportRule 'Block job-offer scams from free email'` is Enabled / Enforce with an incident report
+- [ ] `Get-HostedContentFilterPolicy Default` quarantine tags end in `...WithNotification...`
+- [ ] Portal: Quarantine policies → Global settings → notification frequency saved
+- [ ] An admin-only address has a home (alias or mailbox), so built-in alerts aren't lost
