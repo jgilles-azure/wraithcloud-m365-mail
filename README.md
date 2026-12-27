@@ -191,3 +191,9 @@ After the migration, the mailbox held **8,242 messages (857 MB)** from 2023 onwa
 
 ## Skills demonstrated
 Exchange Online PowerShell · Microsoft Graph PowerShell (`$batch`, throttling) · Mail-flow (transport) rules · Quarantine policies · Tenant Allow/Block List · Data analysis (pandas) · Defender for Office 365 · SPF / DKIM / DMARC / ARC · DNSSEC · Cloudflare REST API · IMAP migration · Shared-mailbox design · Least-privilege secrets handling · Idempotent automation · Root-cause troubleshooting
+
+---
+
+© 2026 [Jeff Jean Gilles](https://github.com/jgilles-azure) · [LinkedIn](https://www.linkedin.com/in/jeff-jean-gilles-965297183) · [MIT License](LICENSE): you may reuse this, but keep my copyright notice.
+
+Independent project, not affiliated with or endorsed by Microsoft or any other company named here. Product names belong to their owners.

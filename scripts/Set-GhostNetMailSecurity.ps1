@@ -15,6 +15,9 @@ Applies:
   8. Unified audit log + mailbox auditing on
 DKIM/DMARC are added later with the custom domain.
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param([ValidateSet('Status','Apply')] [string]$Mode = 'Status',
       [string]$Admin = 'admin@contoso.onmicrosoft.com',
       [string]$Me    = 'user@contoso.onmicrosoft.com')

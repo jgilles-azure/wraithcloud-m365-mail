@@ -17,6 +17,9 @@ Before Setup: make an APP PASSWORD on each account (a normal password won't work
   Yahoo: login.yahoo.com -> Account security -> Generate app password  (do this on BOTH Yahoo accounts)
   Gmail: turn on 2-Step Verification, then myaccount.google.com/apppasswords
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param(
     [ValidateSet('Setup','Status','Finish')] [string]$Mode = 'Setup',
     [string]$Admin  = 'admin@contoso.onmicrosoft.com',

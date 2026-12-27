@@ -8,6 +8,9 @@
   Real recruiters use company domains or applicant systems (Workday, Greenhouse, ...), so they aren't affected.
   Review anything caught at https://security.microsoft.com/quarantine
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param([string]$Admin = 'admin@contoso.onmicrosoft.com')
 $ErrorActionPreference = 'Stop'
 Connect-ExchangeOnline -UserPrincipalName $Admin -ShowBanner:$false

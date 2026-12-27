@@ -6,6 +6,9 @@
     2. The job-scam mail-flow rule emails a short incident report to you every time it catches something
     3. Microsoft's security alert policies notify JGilles (by default they go to the admin, which has no mailbox)
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param([string]$Admin = 'admin@contoso.onmicrosoft.com', [string]$Notify = 'user@contoso.com')
 $ErrorActionPreference = 'Continue'
 Connect-ExchangeOnline -UserPrincipalName $Admin -ShowBanner:$false

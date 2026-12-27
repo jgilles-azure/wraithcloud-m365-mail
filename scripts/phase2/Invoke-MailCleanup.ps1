@@ -9,6 +9,9 @@
   (Outlook > Deleted Items, or "Recover items deleted from this folder" after that).
   Every action is logged to Desktop\MailInventory\cleanup-log.csv.
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param(
     [ValidateSet('Preview', 'Apply')] [string] $Mode = 'Preview',
     [string] $User = 'user@contoso.com',

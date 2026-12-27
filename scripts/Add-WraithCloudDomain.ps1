@@ -14,6 +14,9 @@ Cloudflare API token (you create it, script asks for it, never saved):
   dash.cloudflare.com -> My Profile -> API Tokens -> Create Token -> template "Edit zone DNS"
   -> Zone Resources: Include / Specific zone / wraithcloud.net -> Create. Copy it; don't paste it in chat.
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param(
     [Parameter(Mandatory)][ValidateSet('Add','Verify','Mail','DKIM','Status')] [string]$Step,
     [string]$Domain = 'wraithcloud.net',

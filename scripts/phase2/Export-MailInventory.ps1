@@ -6,6 +6,9 @@
 
   Sign in as YOUR mailbox account (the user), not the admin account.
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param(
     [string]   $User   = 'user@contoso.com',
     [string[]] $Shared = @('career@wraithcloud.net', 'accounts@wraithcloud.net'),

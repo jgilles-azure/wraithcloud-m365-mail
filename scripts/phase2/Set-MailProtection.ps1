@@ -10,6 +10,9 @@
              Finance & Bills | Career | Job Alerts | Receipts & Orders | Home Lab & Tech
   Safe to rerun: existing entries/rules are skipped or replaced.
 #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param(
     [Parameter(Mandatory)][ValidateSet('Admin', 'Rules')] [string] $Part,
     [string] $Admin = 'admin@contoso.onmicrosoft.com',

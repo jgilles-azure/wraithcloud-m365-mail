@@ -1,6 +1,9 @@
 #Requires -Version 7
 # Set-EmailSignature.ps1 - sets the Outlook signature for user@contoso.com (new + reply/forward).
 # If Outlook "roaming signatures" ignore it, the script prints the manual steps.
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param([string]$Admin = 'admin@contoso.onmicrosoft.com', [string]$Mailbox = 'user@contoso.com')
 Import-Module ExchangeOnlineManagement
 Connect-ExchangeOnline -UserPrincipalName $Admin -ShowBanner:$false

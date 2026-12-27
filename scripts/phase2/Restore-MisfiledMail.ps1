@@ -1,6 +1,9 @@
 #Requires -Version 7
 <# Moves the account notices listed in MailInventory\restore.csv back out of Deleted Items into "Finance & Bills".
    Finds each message by its Internet Message-ID. Run AFTER Invoke-MailCleanup has finished. #>
+
+# Copyright (c) 2026 Jeff Jean Gilles. MIT License. https://github.com/jgilles-azure/wraithcloud-m365-mail
+
 param([string]$User = 'user@contoso.com', [string]$Dir = "$env:USERPROFILE\Desktop\MailInventory")
 $ErrorActionPreference = 'Stop'
 $list = Import-Csv "$Dir\restore.csv"
